@@ -30,6 +30,8 @@ grid[0][0] = corner
 grid[0][1] = neighbour
 visited.update([corner, neighbour])
 
+# with significant help from AI
+
 for c in range(2, n):
     prev = grid[0][c - 1]
     nxt = next(v for v in graph[prev] - visited if len(graph[v]) <= 3)
