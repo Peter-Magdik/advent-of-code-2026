@@ -1,53 +1,50 @@
+# Assisted by AI, mostly with how to operate with sympy library
 import sympy as sp
-from collections.abc import Callable
 
-Coord = tuple[int, int]
-Instruction = list[str], Callable[..., Coord] #list of dependencies, lambda for calculating coords with those dependencies
-Rule = tuple[str, Instruction]
 
-def decode(target: str, instruction: str) -> list[Rule]:
+def decode(target: str, instruction: str) -> tuple[sp.Eq]:
     if instruction.startswith("at"):
         x, y = map(int, instruction[3:].split(","))
-        return [(target, [], lambda x=x, y=y: (x, y))]
+        return sp.Eq(sp.Symbol(target), x), sp.Eq(sp.Symbol(target), y)
     
     if "from" in instruction:
         deltas, dep = instruction.split(" from ")
         dx, dy = tuple(map(int, deltas.split(",")))
-        return [
-            (target, [dep], lambda p, dx=dx, dy=dy: (p[0] + dx, p[1] + dy)),
-            (dep, [target], lambda p, dx=dx, dy=dy: (p[0] - dx, p[1] - dy)),
-        ]
+        return (
+            sp.Eq(sp.Symbol(target), sp.Symbol(dep) + dx), 
+            sp.Eq(sp.Symbol(target), sp.Symbol(dep) + dy)
+        )
     
     if instruction.startswith("between"):
         d1, d2 = instruction[8:].split(" and ")
-        return [
-            (target, [d1, d2], lambda p1, p2: ((p1[0] + p2[0]) // 2, (p1[1] + p2[1]) // 2)),
-            (d1, [target, d2], lambda pt, p2: ((2 * pt[0] - p2[0]), (2 * pt[1] - p2[1]))),
-            (d2, [target, d1], lambda pt, p1: ((2 * pt[0] - p1[0]), (2 * pt[1] - p1[1])))
-        ]
+        return (
+            sp.Eq(2 * sp.Symbol(target), sp.Symbol(d1) + sp.Symbol(d2)), 
+            sp.Eq(2 * sp.Symbol(target), sp.Symbol(d1) + sp.Symbol(d2))
+        )
     
     raise RuntimeError(f"Couldnt decode: {instruction}")
 
-rules: list[Rule] = []
+eqs_x = []
+eqs_y = []
+symbols = []
 
 with open("./day-07/input.txt", "r") as f:
     for line in f:
         inst_id, inst = line.strip().split(" is ", 1)
-        rules.extend(decode(inst_id, inst))
+        eqs = decode(inst_id, inst)
+        symbols.extend(eqs[0].free_symbols)
+        eqs_x.append(eqs[0])
+        eqs_y.append(eqs[1])
 
-resolved: dict[str, Coord] = {}
+symbols = tuple(set(symbols))
 
-while "X" not in resolved:
-    stop = True
-    
-    for target, deps, f in rules:
-        if target in resolved or any(dep not in resolved for dep in deps):
-            continue
-        coords = f(*(resolved[d] for d in deps))
-        resolved[target] = coords
-        stop = False
-    
-    if stop: break
+sol_x = sp.linsolve(eqs_x, symbols)
+sol_y = sp.linsolve(eqs_y, symbols)
 
-x, y = resolved["X"]
+dict_x = dict(zip(symbols, next(iter(sol_x))))
+dict_y = dict(zip(symbols, next(iter(sol_y))))
+
+x = dict_x[sp.Symbol("X")]
+y = dict_y[sp.Symbol("X")]
+
 print(f"{x},{y}")
